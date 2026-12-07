@@ -4,39 +4,43 @@ on: workflow_dispatch
 
 jobs:
   build_wheels:
-    name: ${{ matrix.os }}, ${{ matrix.arch }}
+    name: ${{ matrix.name }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          # Pin to ubuntu-24.04 until ubuntu-26.04 ships Docker >= 29.4.3
+          # (see actions/runner-images#14790 for broken i686 networking on Docker 29.4.2)
+          - name: linux-x86
+            os: ubuntu-24.04
+            archs: "x86_64 i686"
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            archs: "aarch64"
+          - name: windows
+            os: windows-latest
+            archs: "AMD64 ARM64 x86"
+          - name: macos
+            os: macos-latest
+            archs: "x86_64 arm64"
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           submodules: true
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Setup QEMU
-        if: ${{ runner.os == 'Linux' }}
-        uses: docker/setup-qemu-action@v3
 
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.5
         env:
           CIBW_BUILD: "cp3*-*"
-          CIBW_ARCHS_WINDOWS: "AMD64 ARM64 x86"
-          CIBW_ARCHS_MACOS: "x86_64 arm64"
-          CIBW_ARCHS_LINUX: "x86_64 i686 aarch64"
-          CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
-          CIBW_BEFORE_ALL_LINUX: yum install -y libusb1-devel libudev-devel || apk add --upgrade libusb-dev eudev-dev
+          CIBW_ARCHS: ${{ matrix.archs }}
+          CIBW_BEFORE_ALL_LINUX: "if command -v apk >/dev/null; then apk add --upgrade libusb-dev eudev-dev; else yum install -y libusb1-devel libudev-devel; fi"
+          CIBW_TEST_COMMAND: "python {project}/tests.py"
 
       - name: Store artifacts
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
-          name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}
+          name: cibw-wheels-${{ matrix.name }}
           path: wheelhouse/*.whl

@@ -256,6 +256,7 @@ setup(
     maintainer_email="pavol@rusnak.io",
     url="https://github.com/trezor/cython-hidapi",
     package_dir={"hid": "hidapi/*"},
+    python_requires=">=3.10",
     classifiers=[
         "Operating System :: MacOS :: MacOS X",
         "Operating System :: Microsoft :: Windows",
