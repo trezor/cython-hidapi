@@ -1,3 +1,4 @@
+import os
 import sys
 import weakref
 
@@ -467,4 +468,9 @@ cdef class device:
 
 # Finalize the HIDAPI library *only* once there are no more references to this
 # module, and it is being garbage collected.
-weakref.finalize(sys.modules[__name__], hid_exit)
+_finalizer = weakref.finalize(sys.modules[__name__], hid_exit)
+
+# A forked child inherits the finalizer, but it must not call into IOKit on macOS,
+# and would crash on exit: see the CAVEATS section of fork(2).
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_finalizer.detach)
