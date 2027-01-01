@@ -1,3 +1,4 @@
+import os
 import sys
 import weakref
 
@@ -114,14 +115,20 @@ cdef class _closer:
     """
 
     cdef hid_device *_ptr
+    cdef object _pid
 
     @staticmethod
     cdef wrap(hid_device *ptr):
         cdef _closer closer = _closer()
         closer._ptr = ptr
+        closer._pid = os.getpid()
         return closer
 
     def close(self):
+        # A forked child inherits the device, but not its reader thread, and on macOS
+        # hid_close() would crash or hang there: see the CAVEATS section of fork(2).
+        if sys.platform == "darwin" and os.getpid() != self._pid:
+            return
         hid_close(self._ptr)
 
 cdef class device:
